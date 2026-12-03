@@ -291,6 +291,14 @@ h2{font-style:italic;font-weight:800}
 .bulk>span{flex:1 1 100%;font-size:13px;color:var(--mut)}
 .bulk .btn{padding:10px 14px;flex:1 1 auto;font-size:14px}
 .bulk .btn.on{background:var(--bg-3);color:var(--acc);border:1px solid var(--acc)}
+a.btn{text-decoration:none;display:grid;place-items:center}
+.chk{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--fg)}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.warn{margin:0;padding:10px 12px;border-radius:12px;background:rgba(217,169,59,.14);border:1px solid rgba(217,169,59,.5);color:var(--gold-2);font-size:13px}
+.how{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--bg-3)}
+.how summary{font-weight:700;cursor:pointer}
+.how ol{margin:10px 0 0;padding-left:20px;font-size:13px;line-height:1.5;color:var(--mut)}
+.how b{color:var(--fg)}
 #pickc{flex-wrap:wrap;overflow:visible}
 .badge{font-size:11px;text-align:right;max-width:120px;line-height:1.2}
 #splash{position:fixed;inset:0;z-index:100;background:#000;display:grid;place-content:center;justify-items:center;gap:14px;transition:opacity .45s}
@@ -758,8 +766,7 @@ function viewProfilo(){
   METRICS.forEach(k=>{const [a,b]=last(k.k);if(!a)return;const dl=b?+a[k.k]-+b[k.k]:null;h+=`<div class="mv"><span>${k.l}${dl!=null?`<em class="delta" style="font-style:normal">${dl>0?'+':''}${f1(dl)}</em>`:''}</span><div class="num">${f1(a[k.k])}<small> ${k.u}</small></div></div>`});
   h+=`</div><h3 class="sec">Storico misurazioni</h3><div class="card">${ms.slice(0,12).map(m=>`<div class="hist"><div><b>${esc(dfmt(parse(m.date),{day:'numeric',month:'long',year:'numeric'}))}</b><small>${METRICS.filter(k=>m[k.k]!=null).map(k=>`${k.l} ${f1(m[k.k])}`).join(' · ')}</small></div><button class="x" data-act="delm" data-id="${m.id}" aria-label="Elimina misurazione">×</button></div>`).join('')}</div>`;
  }
- const fid=folderId(S.cfg.driveUrl);
- h+=`<h3 class="sec">Backup e ripristino</h3><div class="card stack"><p class="sub" style="margin:0">I dati sono salvati su questo dispositivo. Salva ogni tanto un file di backup: puoi conservarlo in File, iCloud Drive o Google Drive, e usarlo per ripristinare o passare a un altro dispositivo.${S.cfg.lastBackup?' Ultimo backup: '+esc(S.cfg.lastBackup)+'.':' Nessun backup eseguito.'}</p><div class="grid2"><button class="btn" data-act="backupfile">Salva backup</button><button class="btn ghost" data-act="restore">Ripristina</button></div><label class="fld"><span>Link cartella Google Drive (facoltativo)</span><input class="in" id="p-drive" type="url" inputmode="url" placeholder="https://drive.google.com/drive/folders/..." value="${esc(S.cfg.driveUrl||'')}"></label>${fid?`<a class="btn ghost" href="${esc(S.cfg.driveUrl)}" target="_blank" rel="noopener">Apri cartella Drive</a>`:''}<button class="btn ghost" data-act="copybk">Copia i dati</button></div>`;
+ h+=bkCard();
  h+=`<h3 class="sec">Giorni di scheda</h3><div class="card stack">${S.cfg.days.map(d=>`<div class="sw"><label class="fld" style="flex:1"><span>Giorno ${esc(d.id)}</span><input class="in dayname" data-id="${esc(d.id)}" value="${esc(d.name)}"></label>${S.cfg.days.length>1?`<button class="x" style="margin-top:22px" data-act="delday" data-id="${esc(d.id)}" aria-label="Elimina giorno ${esc(d.id)}">×</button>`:''}</div>`).join('')}<button class="btn ghost" data-act="addday">Aggiungi giorno</button></div>`;
  return h;
 }
@@ -1376,7 +1383,9 @@ document.addEventListener('change',ev=>{
  if(t.id==='p-name'){S.cfg.name=t.value.trim();pCfg()}
  if(t.id==='p-h'){S.cfg.height=t.value;pCfg();render()}
  if(t.id==='p-goal'){S.cfg.goal=t.value;pCfg()}
- if(t.id==='p-drive'){S.cfg.driveUrl=t.value.trim();pCfg();render()}
+ if(t.id==='p-drive'){S.cfg.driveUrl=t.value.trim();S.cfg.driveFolder='';GTOK=null;pCfg();render()}
+ if(t.id==='p-client'){S.cfg.clientId=t.value.trim();GTOK=null;pCfg()}
+ if(t.id==='p-auto'){S.cfg.auto=t.checked;pCfg()}
  if(t.id==='r-file'&&t.files&&t.files[0]){t.files[0].text().then(x=>loadBackupText(x),()=>rmsg('Impossibile leggere il file'))}
  if(t.classList.contains('dayname')){const d=S.cfg.days.find(x=>x.id===t.dataset.id);if(d){d.name=t.value.trim();pCfg()}}
 });
@@ -1399,10 +1408,101 @@ function textOf(r){const p=r&&r.payload;if(typeof p==='string')return p;if(p&&ty
 const b64txt=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));
 function pickFiles(p){const a=Array.isArray(p)?p:(p&&(p.files||p.items||p.results))||[];return a.map(f=>({id:f.id||f.fileId,n:f.title||f.name||''})).filter(f=>f.id).sort((x,y)=>y.n.localeCompare(x.n))}
 const driveErr=e=>{const c=e&&e.code;return c==='needs_reauth'?'Riconnetti Google Drive nelle impostazioni dei connettori.':c==='server_not_connected'?'Collega Google Drive nei connettori di Claude.':(c==='approval_required'||c==='not_in_manifest')?'Serve il tuo consenso per usare Google Drive.':c==='tool_error'?'Drive non ha trovato la cartella o il file: controlla il link.':'Operazione non riuscita, riprova.'};
+/* ---------- backup: condividi / cartella / Google Drive ---------- */
+const BKKEEP=['dest','clientId','driveFolder','dirName','auto','lastBackup','lastBackupMs','driveUrl'];
+const FSA='showDirectoryPicker' in window;
+const bkNow=()=>new Date().toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'});
+const bkName=()=>`appperforma-backup-${todayISO()}.json`;
+const bkTxt=()=>{let t=JSON.stringify(backupData(false));if(t.length>8e6)t=JSON.stringify(backupData(true));return t};
+const bkDue=()=>(S.ses.length||S.measures.length)&&(!S.cfg.lastBackupMs||Date.now()-S.cfg.lastBackupMs>7*864e5);
+const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('appperforma',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const kvGet=async k=>{try{const d=await idb();return await new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){return null}};
+const kvSet=async(k,v)=>{try{const d=await idb();await new Promise((res,rej)=>{const q=d.transaction('kv','readwrite').objectStore('kv').put(v,k);q.onsuccess=()=>res();q.onerror=()=>rej(q.error)})}catch(e){}};
+let DIRH=null;
+async function dirHandle(ask){
+ if(!DIRH)DIRH=(await kvGet('dir'))||null;if(!DIRH)return null;
+ try{let p=await DIRH.queryPermission({mode:'readwrite'});if(p!=='granted'&&ask)p=await DIRH.requestPermission({mode:'readwrite'});return p==='granted'?DIRH:null}catch(e){return null}
+}
+async function saveShare(txt,name){
+ try{const f=new File([txt],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Backup AppPerforma'});return 'condiviso'}}catch(e){if(e&&e.name==='AbortError')return 'cancel'}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);return 'scaricato';
+}
+async function saveFolder(txt,name,ask){
+ const h=await dirHandle(ask);if(!h)throw new Error('noperm');
+ const fh=await h.getFileHandle(name,{create:true}),w=await fh.createWritable();await w.write(txt);await w.close();return h.name;
+}
+/* Google Drive (OAuth con Google Identity Services) */
+let GTOK=null,GEXP=0,GSC='';
+const gScope=()=>folderId(S.cfg.driveUrl)?'https://www.googleapis.com/auth/drive':'https://www.googleapis.com/auth/drive.file';
+function loadGis(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();const x=document.createElement('script');x.src='https://accounts.google.com/gsi/client';x.onload=()=>res();x.onerror=()=>rej(new Error('gis'));document.head.appendChild(x)})}
+async function gToken(){
+ const sc=gScope();if(GTOK&&GSC===sc&&Date.now()<GEXP-60000)return GTOK;
+ if(!(S.cfg.clientId||'').trim())throw new Error('noclient');
+ await loadGis();
+ return new Promise((res,rej)=>{
+  const c=google.accounts.oauth2.initTokenClient({client_id:S.cfg.clientId.trim(),scope:sc,callback:r=>{if(r.error)return rej(new Error(r.error));GTOK=r.access_token;GSC=sc;GEXP=Date.now()+(+r.expires_in||3600)*1000;res(GTOK)},error_callback:e=>rej(new Error((e&&e.type)||'popup'))});
+  c.requestAccessToken({prompt:''});
+ });
+}
+async function gfetch(u,o={}){
+ await gToken();
+ const r=await fetch(u,{...o,headers:{...(o.headers||{}),Authorization:'Bearer '+GTOK}});
+ if(r.status===401){GTOK=null;throw new Error('auth')}
+ if(!r.ok)throw new Error('http'+r.status);
+ return o.raw?r:r.json();
+}
+async function driveFolder(create){
+ let fid=folderId(S.cfg.driveUrl)||S.cfg.driveFolder||'';
+ if(!fid&&create){
+  const r=await gfetch('https://www.googleapis.com/drive/v3/files?supportsAllDrives=true',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'AppPerforma Backup',mimeType:'application/vnd.google-apps.folder'})});
+  fid=r.id;S.cfg.driveFolder=fid;pCfg();
+ }
+ return fid;
+}
+async function driveSave(txt,name){
+ const fid=await driveFolder(true),b='ap'+Math.random().toString(36).slice(2);
+ const body=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name,parents:[fid],mimeType:'application/json'})}\r\n--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${txt}\r\n--${b}--`;
+ await gfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body});
+}
+const bkErr=e=>{const m=String(e&&e.message||e);
+ return m==='noclient'?'Inserisci prima il Client ID Google':m==='noperm'?'Permesso alla cartella negato: riscegli la cartella':m==='gis'?'Non riesco a contattare Google: controlla la connessione':/popup|access_denied|closed/.test(m)?'Accesso a Google annullato o bloccato':m==='auth'?'Sessione Google scaduta: riprova':/http404/.test(m)?'Cartella Drive non trovata: controlla il link':/http403/.test(m)?'Google ha negato l’accesso: controlla Client ID e utenti di prova':'Operazione non riuscita, riprova'};
+async function runBackup(){
+ const d=S.cfg.dest||'share',txt=bkTxt(),name=bkName();let where='';
+ try{
+  if(d==='folder'){where='cartella '+await saveFolder(txt,name,true)}
+  else if(d==='drive'){await driveSave(txt,name);where='Google Drive'}
+  else{const r=await saveShare(txt,name);if(r==='cancel')return;where=r}
+  S.cfg.lastBackup=bkNow();S.cfg.lastBackupMs=Date.now();pCfg();toast('Backup salvato: '+where);
+ }catch(e){toast(bkErr(e))}
+ render();
+}
+async function autoBk(){
+ try{if((S.cfg.dest||'share')!=='folder'||S.cfg.auto===false||!FSA||!(S.ses.length||S.measures.length))return;
+  if(S.cfg.lastBackupMs&&Date.now()-S.cfg.lastBackupMs<20*36e5)return;
+  const n=await saveFolder(bkTxt(),bkName(),false);S.cfg.lastBackup=bkNow();S.cfg.lastBackupMs=Date.now();pCfg();toast('Backup automatico nella cartella '+n)}catch(e){}
+}
+function bkStartup(){
+ if(bkDue()&&S.cfg.lastBkNag!==todayISO()){S.cfg.lastBkNag=todayISO();pCfg();toast('Fai un backup dei tuoi dati')}
+ autoBk();
+}
+function bkCard(){
+ const d=S.cfg.dest||'share',due=bkDue();let body='';
+ if(d==='share')body=`<p class="sub" style="margin:0">Apre il menu di condivisione: su iPhone e Android scegli File, iCloud Drive o Google Drive; su Mac e Windows il file va nella cartella Download.</p>`;
+ else if(d==='folder')body=FSA?`<p class="sub" style="margin:0">Il backup viene scritto direttamente in una cartella a tua scelta (Documenti, Dropbox, Google Drive per computer…).</p><button class="btn ghost" data-act="pickdir">${S.cfg.dirName?'Cambia cartella':'Scegli la cartella'}</button>${S.cfg.dirName?`<p class="sub" style="margin:0">Cartella: <b>${esc(S.cfg.dirName)}</b></p><label class="chk"><input type="checkbox" id="p-auto" ${S.cfg.auto!==false?'checked':''}> Salva in automatico ogni giorno all’apertura</label>`:''}`:`<p class="sub" style="margin:0">Questo browser (ad esempio Safari su iPhone o Mac) non permette di scegliere una cartella. Usa “Condividi / File” oppure Google Drive. La scelta della cartella funziona con Chrome o Edge su Windows, Mac e Linux.</p>`;
+ else body=`<p class="sub" style="margin:0">Salva e ripristina direttamente su Google Drive. Se incolli il link di una cartella i backup vanno lì, altrimenti l’app crea la cartella “AppPerforma Backup”.</p>
+ <label class="fld"><span>Client ID Google</span><input class="in" id="p-client" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="123456-abc.apps.googleusercontent.com" value="${esc(S.cfg.clientId||'')}"></label>
+ <label class="fld"><span>Link cartella Google Drive (facoltativo)</span><input class="in" id="p-drive" type="url" inputmode="url" placeholder="https://drive.google.com/drive/folders/..." value="${esc(S.cfg.driveUrl||'')}"></label>
+ ${S.cfg.driveUrl&&folderId(S.cfg.driveUrl)?`<a class="btn ghost" href="${esc(S.cfg.driveUrl)}" target="_blank" rel="noopener">Apri la cartella su Drive</a>`:''}
+ <details class="how"><summary>Come ottenere il Client ID (una volta sola)</summary><ol><li>Vai su console.cloud.google.com e crea un progetto.</li><li>In “API e servizi”, abilita <b>Google Drive API</b>.</li><li>In “Schermata consenso OAuth” scegli <b>Esterno</b>, lascia lo stato “In fase di test” e aggiungi il tuo indirizzo Gmail tra gli <b>utenti di prova</b>.</li><li>In “Credenziali” crea un <b>ID client OAuth</b> di tipo “Applicazione web”.</li><li>Tra le “Origini JavaScript autorizzate” aggiungi <b>${esc(location.origin)}</b>.</li><li>Copia il Client ID e incollalo qui sopra.</li></ol><p class="sub">Alla prima richiesta Google mostrerà un avviso “app non verificata”: è normale, l’app è tua. Se su iPhone la finestra di accesso non si apre, usa “Condividi / File” e scegli Google Drive.</p></details>`;
+ return `<h3 class="sec">Backup e ripristino</h3><div class="card stack"><div class="seg" role="group" aria-label="Dove salvare il backup">${[['share','Condividi / File'],['folder','Cartella'],['drive','Google Drive']].map(([k,l])=>`<button aria-pressed="${d===k}" data-act="bkdest" data-v="${k}">${l}</button>`).join('')}</div>${body}
+ <p class="sub" style="margin:0">${S.cfg.lastBackup?'Ultimo backup: '+esc(S.cfg.lastBackup)+'.':'Nessun backup eseguito.'}</p>${due?'<p class="warn">Non fai un backup da più di 7 giorni.</p>':''}
+ <div class="grid2"><button class="btn" data-act="backupfile">Salva backup ora</button><button class="btn ghost" data-act="restore">Ripristina</button></div><button class="btn ghost" data-act="copybk">Copia i dati negli appunti</button></div>`;
+}
 function restoreSheet(){
- const fid=folderId(S.cfg.driveUrl);
+ const fo=(S.cfg.dest||'share')==='folder'&&FSA&&S.cfg.dirName,dr=!!(S.cfg.clientId||'').trim();
  openSheet(`<h2>Ripristina dati</h2><p class="sub">I dati attuali verranno sostituiti da quelli del backup.</p><div class="stack" style="margin-top:14px">
- 
+ ${fo?`<button class="btn" data-act="rfolder">Dall’ultimo backup nella cartella “${esc(S.cfg.dirName)}”</button>`:''}
+ ${dr?`<button class="btn" data-act="rdrive">Dall’ultimo backup su Google Drive</button>`:''}
  <label class="fld"><span>Da file di backup</span><input type="file" id="r-file" accept=".json,.txt,application/json,text/plain"></label>
  <label class="fld"><span>Oppure incolla i dati copiati</span><textarea class="in" id="r-txt"></textarea></label><button class="btn ghost" data-act="rtxt">Carica testo</button>
  <p class="sub" id="r-msg" role="status" style="margin:0"></p><button class="btn ghost" data-act="close">Annulla</button></div>`);
@@ -1415,12 +1515,11 @@ function loadBackupText(txt){
 }
 function applyRestore(o){
  const keepP={};S.ex.forEach(e=>{if(e.photo)keepP[e.id]=e.photo});
- const oldEx=S.ex.map(e=>e.id),oldSes=S.ses.map(x=>x.id),drive=S.cfg.driveUrl,last=S.cfg.lastBackup;
+ const oldEx=S.ex.map(e=>e.id),oldSes=S.ses.map(x=>x.id),keep=BKKEEP.reduce((a,k)=>(a[k]=S.cfg[k],a),{});
  S.cfg={...defCfg(),...(o.cfg||{})};
  if(!Array.isArray(S.cfg.days)||!S.cfg.days.length)S.cfg.days=defCfg().days;
  if(!S.cfg.days.some(d=>d.id===S.cfg.day))S.cfg.day=S.cfg.days[0].id;
- if(!S.cfg.driveUrl)S.cfg.driveUrl=drive;
- S.cfg.lastBackup=last;
+ BKKEEP.forEach(k=>{if(keep[k]!==undefined)S.cfg[k]=keep[k]});
  S.measures=Array.isArray(o.measures)?o.measures:[];
  S.ex=o.ex.map(e=>({...e,photo:e.photo||keepP[e.id]||''}));
  S.ses=o.ses;S.cur=null;
@@ -1480,44 +1579,30 @@ const act={
   try{if(!('Notification' in window)){toast('Notifiche non disponibili qui');return}
    Notification.requestPermission().then(p=>{S.cfg.notif=p==='granted';pCfg();render();if(p!=='granted')toast('Permesso negato: resta il promemoria in app')}).catch(()=>toast('Notifiche non disponibili qui'))}catch(e){toast('Notifiche non disponibili qui')}
  },
- async backupfile(){
-  const txt=JSON.stringify(backupData(false)),name=`appperforma-backup-${todayISO()}.json`;
-  try{const f=new File([txt],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Backup AppPerforma'});S.cfg.lastBackup=new Date().toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'});pCfg();render();toast('Backup pronto');return}}catch(e){if(e&&e.name==='AbortError')return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
-  S.cfg.lastBackup=new Date().toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'});pCfg();render();toast('Backup scaricato');
+ async backupfile(){runBackup()},
+ bkdest(t){S.cfg.dest=t.dataset.v;pCfg();render()},
+ async pickdir(){try{const h=await showDirectoryPicker({mode:'readwrite'});DIRH=h;await kvSet('dir',h);S.cfg.dirName=h.name;pCfg();render();toast('Cartella impostata')}catch(e){if(!e||e.name!=='AbortError')toast('Non riesco ad aprire la cartella')}},
+ async rfolder(){
+  try{const h=await dirHandle(true);if(!h){rmsg('Permesso alla cartella negato.');return}
+   let best=null;for await(const [n,fh] of h.entries()){if(fh.kind==='file'&&/^(appperforma|forma)-backup.*\.json$/i.test(n)&&(!best||n>best.n))best={n,fh}}
+   if(!best){rmsg('Nessun backup trovato nella cartella.');return}
+   rmsg('Leggo '+best.n+'…');loadBackupText(await (await best.fh.getFile()).text())}catch(e){rmsg('Lettura dalla cartella non riuscita.')}
  },
- async backup(t){
-  const fid=folderId(S.cfg.driveUrl);if(!fid)return;
-  t.disabled=true;t.textContent='Backup in corso…';
-  try{
-   const mcp=await claude.use('mcp');
-   if(!mcp){toast('Backup su Drive non disponibile qui');return}
-   let txt=JSON.stringify(backupData(false));if(txt.length>900000)txt=JSON.stringify(backupData(true));
-   await mcp.callTool('Google Drive','create_file',{title:`forma-backup-${todayISO()}.json`,parentId:fid,contentMimeType:'text/plain',textContent:txt,disableConversionToGoogleType:true});
-   S.cfg.lastBackup=new Date().toLocaleString('it-IT',{dateStyle:'medium',timeStyle:'short'});pCfg();toast('Backup salvato su Drive');
-  }catch(e){
-   const c=e&&e.code;
-   toast(c==='needs_reauth'?'Riconnetti Google Drive nelle impostazioni dei connettori':c==='server_not_connected'?'Collega Google Drive nei connettori di Claude':(c==='approval_required'||c==='not_in_manifest')?'Serve il tuo consenso per usare Google Drive':c==='tool_error'?'Drive ha rifiutato il file: controlla il link della cartella':'Backup non riuscito, riprova');
-  }finally{render()}
+ async rdrive(){
+  rmsg('Mi collego a Google Drive…');
+  try{const fid=await driveFolder(false);if(!fid){rmsg('Nessuna cartella di backup su Drive: fai prima un backup o incolla il link.');return}
+   const q=encodeURIComponent(`'${fid}' in parents and name contains 'backup' and trashed=false`);
+   const l=await gfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=createdTime%20desc&pageSize=20&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`);
+   const f=(l.files||[]).filter(x=>/backup.*\.json$/i.test(x.name)).sort((a,b)=>b.name.localeCompare(a.name))[0];
+   if(!f){rmsg('Nessun backup trovato in questa cartella.');return}
+   rmsg('Leggo '+f.name+'…');
+   const r=await gfetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media&supportsAllDrives=true`,{raw:true});
+   loadBackupText(await r.text())}catch(e){rmsg(bkErr(e))}
  },
  copybk(){try{navigator.clipboard.writeText(JSON.stringify(backupData(true))).then(()=>toast('Dati copiati'),()=>toast('Copia non riuscita'))}catch(e){toast('Copia non riuscita')}},
  restore(){restoreSheet()},
  rtxt(){loadBackupText($('#r-txt').value)},
  doRestore(){if(RESTORE)applyRestore(RESTORE);RESTORE=null},
- async rdrive(){
-  const fid=folderId(S.cfg.driveUrl);if(!fid)return;rmsg('Cerco il backup più recente…');
-  try{
-   const mcp=await claude.use('mcp');if(!mcp){rmsg('Drive non è disponibile in questa vista.');return}
-   const r=await mcp.callTool('Google Drive','search_files',{query:`parentId = '${fid}' and title contains 'forma-backup' and trashed = false`,excludeContentSnippets:true});
-   const f=pickFiles(r.payload!==undefined?r.payload:r);
-   if(!f.length){rmsg('Nessun backup trovato in questa cartella.');return}
-   rmsg('Leggo '+f[0].n+'…');
-   const r2=await mcp.callTool('Google Drive','read_file_content',{fileId:f[0].id});
-   let txt=textOf(r2);
-   if(!parseBackup(txt)){const r3=await mcp.callTool('Google Drive','download_file_content',{fileId:f[0].id});const s2=textOf(r3);try{txt=b64txt(s2)}catch(e){txt=s2}}
-   loadBackupText(txt);
-  }catch(e){rmsg(driveErr(e))}
- },
  addday(){const used=S.cfg.days.map(d=>d.id);const L='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(x=>!used.includes(x));if(!L)return;S.cfg.days.push({id:L,name:'Nuovo giorno'});pCfg();render()},
  delday(t){const id=t.dataset.id;if(S.cfg.days.length<2)return;S.cfg.days=S.cfg.days.filter(d=>d.id!==id);if(S.cfg.day===id)S.cfg.day=S.cfg.days[0].id;S.ex.forEach(e=>{if((e.days||[]).includes(id)){e.days=e.days.filter(x=>x!==id);pEx(e)}});pCfg();render()}
 };
@@ -1531,7 +1616,7 @@ function notifyIfDue(){
 loadLocal();
 render();
 setTimeout(()=>{const e=document.getElementById("splash");if(e){e.classList.add("out");setTimeout(()=>e.remove(),500)}},900);
-notifyIfDue();
+notifyIfDue();setTimeout(bkStartup,2500);document.addEventListener('visibilitychange',()=>{if(document.hidden)autoBk()});
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
