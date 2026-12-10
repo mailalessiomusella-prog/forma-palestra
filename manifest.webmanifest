@@ -1,13 +1,15 @@
 {
- "name": "Cruscotto Gestione DEKOOR",
- "short_name": "DEKOOR",
+ "name": "AppPerforma",
+ "short_name": "AppPerforma",
+ "description": "Scheda allenamenti, progressi e dieta - High Performance",
+ "lang": "it",
+ "id": "./index.html",
  "start_url": "./index.html",
  "scope": "./",
  "display": "standalone",
  "orientation": "any",
- "background_color": "#061b42",
- "theme_color": "#061b42",
- "lang": "it",
+ "background_color": "#000000",
+ "theme_color": "#050505",
  "icons": [
   {
    "src": "icon-192.png",
@@ -20,7 +22,7 @@
    "type": "image/png"
   },
   {
-   "src": "icon-maskable.png",
+   "src": "icon-512.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"
